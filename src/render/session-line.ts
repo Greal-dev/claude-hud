@@ -63,10 +63,11 @@ export function renderSessionLine(ctx: RenderContext): string {
     modelDisplay += ` ${ctx.effortLevel}`;
   }
 
+  const modelBadge = display?.modelBrackets === false ? modelDisplay : `[${modelDisplay}]`;
   if (display?.showModel !== false && display?.showContextBar !== false) {
-    parts.push(`${modelColor(`[${modelDisplay}]`, colors)} ${bar} ${contextValueDisplay}`);
+    parts.push(`${modelColor(modelBadge, colors)} ${bar} ${contextValueDisplay}`);
   } else if (display?.showModel !== false) {
-    parts.push(`${modelColor(`[${modelDisplay}]`, colors)} ${contextValueDisplay}`);
+    parts.push(`${modelColor(modelBadge, colors)} ${contextValueDisplay}`);
   } else if (display?.showContextBar !== false) {
     parts.push(`${bar} ${contextValueDisplay}`);
   } else {

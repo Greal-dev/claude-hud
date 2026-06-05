@@ -136,6 +136,9 @@ export interface HudConfig {
     externalUsageWritePath: string;
     externalUsageFreshnessMs: number;
     modelFormat: ModelFormatMode;
+    // Wrap the model badge in square brackets, e.g. [Opus 4.8]. Set false for a
+    // bare model name with no brackets.
+    modelBrackets: boolean;
     modelOverride: string;
     customLine: string;
     customLinePosition: CustomLinePosition;
@@ -214,6 +217,7 @@ export const DEFAULT_CONFIG: HudConfig = {
     externalUsageWritePath: '',
     externalUsageFreshnessMs: 300000,
     modelFormat: 'full',
+    modelBrackets: true,
     modelOverride: '',
     customLine: '',
     customLinePosition: 'last',
@@ -644,6 +648,9 @@ export function mergeConfig(userConfig: Partial<HudConfig>): HudConfig {
     modelFormat: validateModelFormat(migrated.display?.modelFormat)
       ? migrated.display.modelFormat
       : DEFAULT_CONFIG.display.modelFormat,
+    modelBrackets: typeof migrated.display?.modelBrackets === 'boolean'
+      ? migrated.display.modelBrackets
+      : DEFAULT_CONFIG.display.modelBrackets,
     modelOverride: typeof migrated.display?.modelOverride === 'string'
       ? migrated.display.modelOverride.slice(0, 80)
       : DEFAULT_CONFIG.display.modelOverride,
