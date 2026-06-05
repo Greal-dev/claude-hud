@@ -66,7 +66,8 @@ export function renderProjectLine(ctx) {
         else if (ctx.effortLevel) {
             modelDisplay += ` ${ctx.effortLevel}`;
         }
-        parts.push(modelColor(`[${modelDisplay}]`, colors));
+        const modelBadge = display?.modelBrackets === false ? modelDisplay : `[${modelDisplay}]`;
+        parts.push(modelColor(modelBadge, colors));
     }
     let projectPart = null;
     if (display?.showProject !== false && ctx.stdin.cwd) {

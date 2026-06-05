@@ -72,7 +72,8 @@ export function renderProjectLine(ctx: RenderContext): string | null {
     } else if (ctx.effortLevel) {
       modelDisplay += ` ${ctx.effortLevel}`;
     }
-    parts.push(modelColor(`[${modelDisplay}]`, colors));
+    const modelBadge = display?.modelBrackets === false ? modelDisplay : `[${modelDisplay}]`;
+    parts.push(modelColor(modelBadge, colors));
   }
 
   let projectPart: string | null = null;

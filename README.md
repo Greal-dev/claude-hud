@@ -9,6 +9,38 @@ A Claude Code plugin that shows what's happening — context usage, active tools
 
 > 🌐 English | [中文文档](README.zh.md)
 
+---
+
+> ### ⭐ This fork: a clearer, more concise cost view
+>
+> A fork of [jarrodwatts/claude-hud](https://github.com/jarrodwatts/claude-hud) focused on a **clean one-line status line that puts cost first**. What it adds over upstream:
+>
+> - **Per-instruction cost** — a `turn $X` figure showing what your **last request actually cost** (the prompt plus every tool call it triggered), shown right next to the session total. No other Claude Code status line surfaces this. → [`display.showTurnCost`](#configuration)
+> - **Bare model name** — drop the `[ ]` around the model for a tighter line. → [`display.modelBrackets`](#configuration)
+> - **A recommended one-line minimal preset** (below) — model · context % · **session cost + last-instruction cost**, nothing else.
+>
+> The goal: at a glance, *how full is my context* and *what is this costing me* — clear and concise, on a single line.
+>
+> ```
+> Opus 4.8 10% | Cost $4.20 turn $0.02
+> ```
+>
+> #### Recommended minimal one-line setup
+> In `~/.claude/plugins/claude-hud/config.json`:
+> ```json
+> {
+>   "lineLayout": "compact",
+>   "gitStatus": { "enabled": false },
+>   "display": {
+>     "showCost": true, "showTurnCost": true,
+>     "showProject": false, "showContextBar": false, "usageBarEnabled": false,
+>     "modelFormat": "compact", "modelBrackets": false
+>   }
+> }
+> ```
+
+---
+
 ## Install
 
 Inside a Claude Code instance, run the following commands:
@@ -171,6 +203,8 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `gitStatus.showFileStats` | boolean | false | Show file change counts `!M +A ✘D ?U` |
 | `gitStatus.branchOverflow` | `truncate` \| `wrap` | `truncate` | Keep current truncation behavior or let the git block wrap onto its own line boundary when possible |
 | `display.showModel` | boolean | true | Show model name `[Opus]` |
+| `display.modelFormat` | `full` \| `compact` \| `short` | `full` | `full` keeps the raw name (`Opus 4.8 (1M context)`); `compact` strips the context-window suffix (`Opus 4.8`); `short` also strips a leading `Claude ` |
+| `display.modelBrackets` | boolean | true | Wrap the model in `[ ]`. Set `false` for a bare model name (`Opus 4.8` instead of `[Opus 4.8]`) |
 | `display.showAddedDirs` | boolean | true | Show extra workspace directories from `/add-dir` (e.g. `+sparkle +lib-foo`); empty array renders nothing. In both layouts at most 5 dirs render (overflow shown as `+N more`) and basenames are truncated to 24 chars with `…` |
 | `display.addedDirsLayout` | `inline` \| `line` | `inline` | `inline` puts dirs next to the project name with a `+name` prefix per dir; `line` renders them on a separate `Added dirs: name1, name2` line (no `+` prefix, comma-separated) |
 | `display.showContextBar` | boolean | true | Show visual context bar `████░░░░░░` |

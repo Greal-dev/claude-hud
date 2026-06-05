@@ -80,6 +80,7 @@ export const DEFAULT_CONFIG = {
         externalUsageWritePath: '',
         externalUsageFreshnessMs: 300000,
         modelFormat: 'full',
+        modelBrackets: true,
         modelOverride: '',
         customLine: '',
         customLinePosition: 'last',
@@ -451,6 +452,9 @@ export function mergeConfig(userConfig) {
         modelFormat: validateModelFormat(migrated.display?.modelFormat)
             ? migrated.display.modelFormat
             : DEFAULT_CONFIG.display.modelFormat,
+        modelBrackets: typeof migrated.display?.modelBrackets === 'boolean'
+            ? migrated.display.modelBrackets
+            : DEFAULT_CONFIG.display.modelBrackets,
         modelOverride: typeof migrated.display?.modelOverride === 'string'
             ? migrated.display.modelOverride.slice(0, 80)
             : DEFAULT_CONFIG.display.modelOverride,

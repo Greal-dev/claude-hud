@@ -97,6 +97,7 @@ export interface HudConfig {
         externalUsageWritePath: string;
         externalUsageFreshnessMs: number;
         modelFormat: ModelFormatMode;
+        modelBrackets: boolean;
         modelOverride: string;
         customLine: string;
         customLinePosition: CustomLinePosition;
