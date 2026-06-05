@@ -619,6 +619,77 @@ test('parseTranscript counts identical assistant usage separated by another line
   });
 });
 
+test('parseTranscript tracks per-turn token usage from the latest user prompt', async () => {
+  const makeUsage = (input, output, cacheCreation, cacheRead) => ({
+    type: 'assistant',
+    message: {
+      usage: {
+        input_tokens: input,
+        output_tokens: output,
+        cache_creation_input_tokens: cacheCreation,
+        cache_read_input_tokens: cacheRead,
+      },
+    },
+  });
+  const userPrompt = (text) => ({
+    type: 'user',
+    message: { content: [{ type: 'text', text }] },
+  });
+
+  const result = await parseTempTranscript('turn-tokens.jsonl', [
+    userPrompt('first question'),
+    makeUsage(1000, 100, 5000, 200),
+    makeUsage(50, 80, 0, 6000),
+    userPrompt('second question'),
+    makeUsage(40, 70, 0, 7000),
+  ]);
+
+  // Session sums every assistant message; the turn only the last prompt's.
+  assert.deepEqual(result.sessionTokens, {
+    inputTokens: 1090,
+    outputTokens: 250,
+    cacheCreationTokens: 5000,
+    cacheReadTokens: 13200,
+  });
+  assert.deepEqual(result.turnTokens, {
+    inputTokens: 40,
+    outputTokens: 70,
+    cacheCreationTokens: 0,
+    cacheReadTokens: 7000,
+  });
+});
+
+test('parseTranscript does not reset the turn on tool_result user records', async () => {
+  const usage = {
+    type: 'assistant',
+    message: {
+      usage: {
+        input_tokens: 10,
+        output_tokens: 20,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 1000,
+      },
+    },
+  };
+
+  const result = await parseTempTranscript('turn-tokens-tool-result.jsonl', [
+    { type: 'user', message: { content: [{ type: 'text', text: 'go' }] } },
+    usage,
+    // A tool return is a user record with only tool_result blocks — same turn.
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x' }] } },
+    usage,
+  ]);
+
+  // Both assistant messages belong to the same turn (identical usage, but
+  // separated by a non-prompt user record, so the dedup does not collapse them).
+  assert.deepEqual(result.turnTokens, {
+    inputTokens: 20,
+    outputTokens: 40,
+    cacheCreationTokens: 0,
+    cacheReadTokens: 2000,
+  });
+});
+
 test('parseTranscript records the most recent compact_boundary and postTokens', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'claude-hud-'));
   const filePath = path.join(dir, 'compact-boundary.jsonl');

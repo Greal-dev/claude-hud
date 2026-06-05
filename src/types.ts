@@ -125,6 +125,10 @@ export interface TranscriptData {
   sessionName?: string;
   lastAssistantResponseAt?: Date;
   sessionTokens?: SessionTokenUsage;
+  // Token usage for the current turn only: the sum of assistant usage since the
+  // last real user prompt (text input), tool calls included. Undefined when no
+  // assistant turn has been parsed yet.
+  turnTokens?: SessionTokenUsage;
   lastCompactBoundaryAt?: Date;
   lastCompactPostTokens?: number;
   // Advisor model ID for the current session, captured from the top-level

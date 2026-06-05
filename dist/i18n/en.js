@@ -9,6 +9,7 @@ export const en = {
     "label.hooks": "hooks",
     "label.estimatedCost": "Est.",
     "label.cost": "Cost",
+    "label.turnCost": "turn",
     "label.tokens": "Tokens",
     "label.sessionStarted": "Started",
     "label.lastReply": "Last reply",

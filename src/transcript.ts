@@ -66,6 +66,7 @@ interface SerializedTranscriptData {
   sessionName?: string;
   lastAssistantResponseAt?: string;
   sessionTokens?: SessionTokenUsage;
+  turnTokens?: SessionTokenUsage;
   lastCompactBoundaryAt?: string;
   lastCompactPostTokens?: number;
   advisorModel?: string;
@@ -78,7 +79,7 @@ interface TranscriptCacheFile {
   data: SerializedTranscriptData;
 }
 
-const TRANSCRIPT_CACHE_VERSION = 7;
+const TRANSCRIPT_CACHE_VERSION = 8;
 
 // Hard cap on the advisor model ID captured from the transcript. Real Claude
 // model IDs (e.g. "claude-haiku-4-5-20251001") fit comfortably under this; the
@@ -94,6 +95,30 @@ function normalizeTokenCount(value: unknown): number {
   }
 
   return Math.max(0, Math.trunc(value));
+}
+
+// A "real" user prompt is a user record whose message carries text the human
+// typed — either a plain string content or a content array containing a `text`
+// block. User records that only hold `tool_result` blocks are tool returns, not
+// new turns, so they must NOT reset the per-turn counter.
+function isUserPromptEntry(entry: TranscriptLine): boolean {
+  if (entry.type !== 'user') {
+    return false;
+  }
+  const content = entry.message?.content as unknown;
+  if (typeof content === 'string') {
+    return content.trim().length > 0;
+  }
+  if (Array.isArray(content)) {
+    return content.some(
+      (block) => block && typeof block === 'object' && (block as { type?: string }).type === 'text',
+    );
+  }
+  return false;
+}
+
+function emptyTokenUsage(): SessionTokenUsage {
+  return { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
 }
 
 function normalizeSessionTokens(tokens: unknown): SessionTokenUsage | undefined {
@@ -155,6 +180,7 @@ function serializeTranscriptData(data: TranscriptData): SerializedTranscriptData
     sessionName: data.sessionName,
     lastAssistantResponseAt: data.lastAssistantResponseAt?.toISOString(),
     sessionTokens: data.sessionTokens,
+    turnTokens: data.turnTokens,
     lastCompactBoundaryAt: data.lastCompactBoundaryAt?.toISOString(),
     lastCompactPostTokens: data.lastCompactPostTokens,
     advisorModel: data.advisorModel,
@@ -178,6 +204,7 @@ function deserializeTranscriptData(data: SerializedTranscriptData): TranscriptDa
     sessionName: data.sessionName,
     lastAssistantResponseAt: data.lastAssistantResponseAt ? new Date(data.lastAssistantResponseAt) : undefined,
     sessionTokens: normalizeSessionTokens(data.sessionTokens),
+    turnTokens: normalizeSessionTokens(data.turnTokens),
     lastCompactBoundaryAt: data.lastCompactBoundaryAt ? new Date(data.lastCompactBoundaryAt) : undefined,
     lastCompactPostTokens: typeof data.lastCompactPostTokens === 'number' ? data.lastCompactPostTokens : undefined,
     advisorModel: typeof data.advisorModel === 'string' && data.advisorModel.length > 0
@@ -266,6 +293,10 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
     cacheCreationTokens: 0,
     cacheReadTokens: 0,
   };
+  // Per-turn usage: reset to zero on every real user prompt, then accumulated
+  // from the assistant messages that follow. After the loop it holds the cost
+  // of the latest turn only.
+  let turnTokens: SessionTokenUsage = emptyTokenUsage();
   let lastUsageKey: string | undefined;
 
   let parsedCleanly = false;
@@ -285,6 +316,10 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
 
       try {
         const entry = JSON.parse(line) as TranscriptLine;
+        // A new human prompt starts a new turn: drop the previous turn's tally.
+        if (isUserPromptEntry(entry)) {
+          turnTokens = emptyTokenUsage();
+        }
         if (entry.type === 'custom-title' && typeof entry.customTitle === 'string') {
           customTitle = entry.customTitle;
         } else if (typeof entry.slug === 'string') {
@@ -310,10 +345,18 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
           const usage = entry.message.usage;
           const key = `${usage.input_tokens}|${usage.output_tokens}|${usage.cache_creation_input_tokens}|${usage.cache_read_input_tokens}`;
           if (key !== lastUsageKey) {
-            sessionTokens.inputTokens += normalizeTokenCount(usage.input_tokens);
-            sessionTokens.outputTokens += normalizeTokenCount(usage.output_tokens);
-            sessionTokens.cacheCreationTokens += normalizeTokenCount(usage.cache_creation_input_tokens);
-            sessionTokens.cacheReadTokens += normalizeTokenCount(usage.cache_read_input_tokens);
+            const input = normalizeTokenCount(usage.input_tokens);
+            const output = normalizeTokenCount(usage.output_tokens);
+            const cacheCreation = normalizeTokenCount(usage.cache_creation_input_tokens);
+            const cacheRead = normalizeTokenCount(usage.cache_read_input_tokens);
+            sessionTokens.inputTokens += input;
+            sessionTokens.outputTokens += output;
+            sessionTokens.cacheCreationTokens += cacheCreation;
+            sessionTokens.cacheReadTokens += cacheRead;
+            turnTokens.inputTokens += input;
+            turnTokens.outputTokens += output;
+            turnTokens.cacheCreationTokens += cacheCreation;
+            turnTokens.cacheReadTokens += cacheRead;
           }
           lastUsageKey = key;
         } else {
@@ -380,6 +423,7 @@ export async function parseTranscript(transcriptPath: string): Promise<Transcrip
   result.todos = latestTodos;
   result.sessionName = customTitle ?? latestSlug;
   result.sessionTokens = sessionTokens;
+  result.turnTokens = turnTokens;
   result.lastCompactBoundaryAt = lastCompactBoundaryAt;
   result.lastCompactPostTokens = lastCompactPostTokens;
   result.advisorModel = latestAdvisorModel;

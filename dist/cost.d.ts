@@ -12,5 +12,6 @@ export interface SessionCostDisplay {
 }
 export declare function estimateSessionCost(stdin: StdinData, sessionTokens: SessionTokenUsage | undefined): SessionCostEstimate | null;
 export declare function resolveSessionCost(stdin: StdinData, sessionTokens: SessionTokenUsage | undefined): SessionCostDisplay | null;
+export declare function estimateTurnCostUsd(stdin: StdinData, turnTokens: SessionTokenUsage | undefined): number | null;
 export declare function formatUsd(amount: number): string;
 //# sourceMappingURL=cost.d.ts.map

@@ -99,6 +99,9 @@ export interface HudConfig {
     contextValue: ContextValueMode;
     showConfigCounts: boolean;
     showCost: boolean;
+    // Append the current turn's estimated cost to the cost segment. Requires
+    // showCost to be enabled (it extends the same segment).
+    showTurnCost: boolean;
     showDuration: boolean;
     showSpeed: boolean;
     showTokenBreakdown: boolean;
@@ -176,6 +179,7 @@ export const DEFAULT_CONFIG: HudConfig = {
     contextValue: 'percent',
     showConfigCounts: false,
     showCost: false,
+    showTurnCost: false,
     showDuration: false,
     showSpeed: false,
     showTokenBreakdown: true,
@@ -544,6 +548,9 @@ export function mergeConfig(userConfig: Partial<HudConfig>): HudConfig {
     showCost: typeof migrated.display?.showCost === 'boolean'
       ? migrated.display.showCost
       : DEFAULT_CONFIG.display.showCost,
+    showTurnCost: typeof migrated.display?.showTurnCost === 'boolean'
+      ? migrated.display.showTurnCost
+      : DEFAULT_CONFIG.display.showTurnCost,
     showDuration: typeof migrated.display?.showDuration === 'boolean'
       ? migrated.display.showDuration
       : DEFAULT_CONFIG.display.showDuration,
