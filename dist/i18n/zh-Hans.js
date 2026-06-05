@@ -9,6 +9,7 @@ export const zhHans = {
     "label.hooks": "钩子",
     "label.estimatedCost": "估算",
     "label.cost": "费用",
+    "label.turnCost": "本轮",
     "label.tokens": "令牌",
     "label.sessionStarted": "开始",
     "label.lastReply": "上次回复",

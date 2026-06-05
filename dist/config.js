@@ -45,6 +45,7 @@ export const DEFAULT_CONFIG = {
         contextValue: 'percent',
         showConfigCounts: false,
         showCost: false,
+        showTurnCost: false,
         showDuration: false,
         showSpeed: false,
         showTokenBreakdown: true,
@@ -369,6 +370,9 @@ export function mergeConfig(userConfig) {
         showCost: typeof migrated.display?.showCost === 'boolean'
             ? migrated.display.showCost
             : DEFAULT_CONFIG.display.showCost,
+        showTurnCost: typeof migrated.display?.showTurnCost === 'boolean'
+            ? migrated.display.showTurnCost
+            : DEFAULT_CONFIG.display.showTurnCost,
         showDuration: typeof migrated.display?.showDuration === 'boolean'
             ? migrated.display.showDuration
             : DEFAULT_CONFIG.display.showDuration,

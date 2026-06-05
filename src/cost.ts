@@ -166,6 +166,19 @@ export function resolveSessionCost(
   };
 }
 
+// Cost of a single turn, in USD, from its token tally. Always an estimate
+// (Claude Code only reports a cumulative session cost, never a per-turn one),
+// so it reuses the same Anthropic pricing table as the session estimate.
+// Returns null when pricing cannot be resolved (unknown model, provider-routed
+// session, or no tokens yet).
+export function estimateTurnCostUsd(
+  stdin: StdinData,
+  turnTokens: SessionTokenUsage | undefined,
+): number | null {
+  const estimate = estimateSessionCost(stdin, turnTokens);
+  return estimate ? estimate.totalUsd : null;
+}
+
 export function formatUsd(amount: number): string {
   if (amount >= 1) {
     return `$${amount.toFixed(2)}`;

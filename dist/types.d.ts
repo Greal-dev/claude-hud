@@ -111,6 +111,7 @@ export interface TranscriptData {
     sessionName?: string;
     lastAssistantResponseAt?: Date;
     sessionTokens?: SessionTokenUsage;
+    turnTokens?: SessionTokenUsage;
     lastCompactBoundaryAt?: Date;
     lastCompactPostTokens?: number;
     advisorModel?: string;
