@@ -11,18 +11,19 @@ A Claude Code plugin that shows what's happening — context usage, active tools
 
 ---
 
-> ### ⭐ This fork: a clearer, more concise cost view
+> ### ⭐ This fork: cost **and quota pacing**, concentrated on one line
 >
-> A fork of [jarrodwatts/claude-hud](https://github.com/jarrodwatts/claude-hud) focused on a **clean one-line status line that puts cost first**. What it adds over upstream:
+> A fork of [jarrodwatts/claude-hud](https://github.com/jarrodwatts/claude-hud) that turns the status line into a single, dense answer to the three questions that actually govern a long session: **how full is my context, what is this costing me, and am I burning my quota too fast?** What it adds over upstream:
 >
-> - **Per-instruction cost** — a `turn $X` figure showing what your **last request actually cost** (the prompt plus every tool call it triggered), shown right next to the session total. No other Claude Code status line surfaces this. → [`display.showTurnCost`](#configuration)
+> - **EVM pace index — unique to this fork.** Borrowed from [Earned Value Management](https://en.wikipedia.org/wiki/Earned_value_management): next to each rate-limit window (5h and weekly), one marker compares **how much of your quota you've used** against **how much of the window has elapsed**, and distills it into a forward-looking burn-rate. `▲1.3` = at this pace you'll exhaust the window before it resets (throttled early); `≈1.0` = right on pace; `▼0.7` = comfortable margin. It promotes Anthropic's raw usage `%` into an actionable *"will I run out before the reset?"* signal — no other Claude Code status line does this. → [`display.showPaceIndex`](#configuration)
+> - **Per-instruction cost** — a `turn $X` figure showing what your **last request actually cost** (the prompt plus every tool call it triggered), shown right next to the session total. → [`display.showTurnCost`](#configuration)
 > - **Bare model name** — drop the `[ ]` around the model for a tighter line. → [`display.modelBrackets`](#configuration)
-> - **A recommended one-line minimal preset** (below) — model · context % · **session cost + last-instruction cost**, nothing else.
+> - **A recommended one-line minimal preset** (below).
 >
-> The goal: at a glance, *how full is my context* and *what is this costing me* — clear and concise, on a single line.
+> The point is **concentration**: context headroom, real cost (turn + session), and quota burn-rate for both rate-limit windows — the data you'd otherwise piece together from `/usage`, mental math, and guesswork — fused into one glanceable line, computed locally from the data Claude Code already hands the status line.
 >
 > ```
-> Opus 4.8 10% | Cost $4.20 turn $0.02
+> Opus 4.8 42% | Usage 5h 63% ▲3.1 | Weekly 50% ≈1.0 | Cost $4.20 turn $0.02
 > ```
 >
 > #### Recommended minimal one-line setup
@@ -223,6 +224,7 @@ Chinese HUD labels are available as an explicit opt-in. English stays the defaul
 | `display.showResetLabel` | boolean | true | Show the `resets in` prefix before usage countdowns |
 | `display.timeFormat` | `relative` \| `absolute` \| `both` \| `elapsed` \| `elapsedAndAbsolute` | `relative` | How usage-window time is shown: countdown only (`resets in 2h 30m`), wall-clock reset (`resets at 14:30`), both, elapsed window percentage (`53% elapsed`), or elapsed plus wall-clock reset |
 | `display.sevenDayThreshold` | 0-100 | 80 | Show 7-day usage when >= threshold (0 = always) |
+| `display.showPaceIndex` | boolean | true | Append the **EVM pace index** to each usage window: `used% / elapsed%` shown as `▲>1` (burning faster than the clock), `≈≈1` (on pace), or `▼<1` (margin). Suppressed right after a reset when the ratio is unstable |
 | `display.externalUsagePath` | string | `""` | Optional path to a local usage snapshot file used only when stdin `rate_limits` are missing |
 | `display.externalUsageWritePath` | string | `""` | Optional absolute `.json` path in an existing directory. When stdin `rate_limits` exists, ClaudeHUD writes a private snapshot for other local tools. Relative paths, non-json files, and missing parent directories are ignored |
 | `display.externalUsageFreshnessMs` | number | `300000` | Maximum allowed age for the external usage snapshot before it is ignored |
@@ -280,6 +282,26 @@ The fallback snapshot must be fresh enough (`display.externalUsageFreshnessMs`) 
 Set `display.externalUsageWritePath` if you want ClaudeHUD to write the official stdin `rate_limits` into a local snapshot for other tools. The path must be absolute, end in `.json`, and live in an existing directory. ClaudeHUD writes the file with private permissions and ignores invalid paths quietly.
 
 Free/weekly-only accounts render the weekly window by itself instead of showing a ghost `5h: --` placeholder.
+
+#### EVM pace index
+
+Each window also carries a **pace index** (`display.showPaceIndex`, on by default) that applies the logic of
+[Earned Value Management](https://en.wikipedia.org/wiki/Earned_value_management) to your quota. It divides the
+**share of the quota consumed** by the **share of the window elapsed** — both already known from the stdin
+payload (`used_percentage` and `resets_at`):
+
+```
+Usage 5h 63% ▲3.1 (resets in 4h) | Weekly 50% ≈1.0 (resets in 3d)
+```
+
+- **`▲` (> 1.15)** — you're consuming faster than the clock; at this pace you hit the cap *before* the window
+  resets and get throttled early. The value reads as "fraction of the quota you're on track to need by reset"
+  (`▲3.1` ≈ you'd need 3× your quota).
+- **`≈` (0.85–1.15)** — on pace; you finish the window roughly as it resets.
+- **`▼` (< 0.85)** — comfortable margin; you'll only use a fraction of the window.
+
+It is computed locally, sends nothing anywhere, and is suppressed in the first ~2% of a window (just after a
+reset) where the ratio is too unstable to be meaningful. Set `display.showPaceIndex` to `false` to hide it.
 
 The 7-day percentage appears when above the `display.sevenDayThreshold` (default 80%):
 

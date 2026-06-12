@@ -1,7 +1,7 @@
 {
   "name": "claude-hud",
   "version": "0.1.0",
-  "description": "Real-time statusline HUD for Claude Code",
+  "description": "Cost + quota-pacing status line for Claude Code, with a unique EVM burn-rate index over the 5h and weekly rate-limit windows",
   "type": "module",
   "main": "dist/index.js",
   "files": [

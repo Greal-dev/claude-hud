@@ -3,14 +3,13 @@ import { isLimitReached } from "../../types.js";
 import type { MessageKey } from "../../i18n/types.js";
 import { shouldHideUsage } from "../../stdin.js";
 import { critical, label, getQuotaColor, quotaBar, RESET } from "../colors.js";
+import { formatPaceIndex, FIVE_HOUR_WINDOW_MS, SEVEN_DAY_WINDOW_MS } from "../pace.js";
 import { getAdaptiveBarWidth } from "../../utils/terminal.js";
 import { t } from "../../i18n/index.js";
 import { progressLabel } from "./label-align.js";
 import type { TimeFormatMode, UsageValueMode } from "../../config.js";
 import { formatResetTime } from "../format-reset-time.js";
 
-const FIVE_HOUR_WINDOW_MS = 5 * 60 * 60 * 1000;
-const SEVEN_DAY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function renderUsageLine(
   ctx: RenderContext,
@@ -42,6 +41,7 @@ export function renderUsageLine(
   const resetsKey = limitResetTimeFormat(timeFormat) === 'absolute' ? "format.resets" : "format.resetsIn";
   const usageCompact = display?.usageCompact ?? false;
   const usageValueMode = display?.usageValue ?? 'percent';
+  const showPaceIndex = display?.showPaceIndex ?? true;
 
   if (isLimitReached(ctx.usageData)) {
     const limitTimeFormat = limitResetTimeFormat(timeFormat);
@@ -73,10 +73,10 @@ export function renderUsageLine(
 
   if (usageCompact) {
     const fiveHourPart = fiveHour !== null
-      ? formatCompactWindowPart("5h", fiveHour, ctx.usageData.fiveHourResetAt, FIVE_HOUR_WINDOW_MS, timeFormat, colors, usageValueMode)
+      ? formatCompactWindowPart("5h", fiveHour, ctx.usageData.fiveHourResetAt, FIVE_HOUR_WINDOW_MS, timeFormat, colors, usageValueMode, showPaceIndex)
       : null;
     const sevenDayPart = (sevenDay !== null && (fiveHour === null || sevenDay >= sevenDayThreshold))
-      ? formatCompactWindowPart("7d", sevenDay, ctx.usageData.sevenDayResetAt, SEVEN_DAY_WINDOW_MS, timeFormat, colors, usageValueMode)
+      ? formatCompactWindowPart("7d", sevenDay, ctx.usageData.sevenDayResetAt, SEVEN_DAY_WINDOW_MS, timeFormat, colors, usageValueMode, showPaceIndex)
       : null;
 
     if (fiveHourPart && sevenDayPart) {
@@ -103,6 +103,7 @@ export function renderUsageLine(
       forceLabel: true,
       alignLabels,
       usageValueMode,
+      showPace: showPaceIndex,
     });
     return `${usageLabel} ${weeklyOnlyPart}`;
   }
@@ -118,6 +119,7 @@ export function renderUsageLine(
     timeFormat,
     showResetLabel,
     usageValueMode,
+    showPace: showPaceIndex,
   });
 
   if (sevenDay !== null && sevenDay >= sevenDayThreshold) {
@@ -135,6 +137,7 @@ export function renderUsageLine(
       forceLabel: true,
       alignLabels,
       usageValueMode,
+      showPace: showPaceIndex,
     });
     return `${usageLabel} ${fiveHourPart} | ${sevenDayPart}`;
   }
@@ -150,13 +153,16 @@ function formatCompactWindowPart(
   timeFormat: TimeFormatMode,
   colors?: RenderContext["config"]["colors"],
   usageValueMode: UsageValueMode = 'percent',
+  showPace = false,
 ): string {
   const usageDisplay = formatUsagePercent(percent, colors, usageValueMode);
+  const pace = showPace ? formatPaceIndex(percent, resetAt, windowMs, colors) : '';
+  const value = pace ? `${usageDisplay} ${pace}` : usageDisplay;
   const reset = formatWindowTime(resetAt, windowMs, timeFormat);
   const styledLabel = label(`${windowLabel}:`, colors);
   return reset
-    ? `${styledLabel} ${usageDisplay} ${label(`(${reset})`, colors)}`
-    : `${styledLabel} ${usageDisplay}`;
+    ? `${styledLabel} ${value} ${label(`(${reset})`, colors)}`
+    : `${styledLabel} ${value}`;
 }
 
 function formatUsagePercent(
@@ -186,6 +192,7 @@ function formatUsageWindowPart({
   forceLabel = false,
   alignLabels = false,
   usageValueMode = 'percent',
+  showPace = false,
 }: {
   label: string;
   labelKey?: MessageKey;
@@ -200,8 +207,11 @@ function formatUsageWindowPart({
   forceLabel?: boolean;
   alignLabels?: boolean;
   usageValueMode?: UsageValueMode;
+  showPace?: boolean;
 }): string {
   const usageDisplay = formatUsagePercent(percent, colors, usageValueMode);
+  const pace = showPace ? formatPaceIndex(percent, resetAt, windowMs, colors) : '';
+  const value = pace ? `${usageDisplay} ${pace}` : usageDisplay;
   const reset = formatWindowTime(resetAt, windowMs, timeFormat);
   const styledLabel = labelKey
     ? progressLabel(labelKey, colors, alignLabels)
@@ -217,14 +227,14 @@ function formatUsageWindowPart({
 
   if (usageBarEnabled) {
     const body = resetSuffix
-      ? `${quotaBar(percent ?? 0, barWidth, colors)} ${usageDisplay} ${resetSuffix}`
-      : `${quotaBar(percent ?? 0, barWidth, colors)} ${usageDisplay}`;
+      ? `${quotaBar(percent ?? 0, barWidth, colors)} ${value} ${resetSuffix}`
+      : `${quotaBar(percent ?? 0, barWidth, colors)} ${value}`;
     return forceLabel ? `${styledLabel} ${body}` : body;
   }
 
   return resetSuffix
-    ? `${styledLabel} ${usageDisplay} ${resetSuffix}`
-    : `${styledLabel} ${usageDisplay}`;
+    ? `${styledLabel} ${value} ${resetSuffix}`
+    : `${styledLabel} ${value}`;
 }
 
 function normalizeTimeFormat(value: unknown): TimeFormatMode {

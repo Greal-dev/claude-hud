@@ -561,7 +561,15 @@ export function render(ctx: RenderContext): void {
   // Only wrap when terminal width is real (known). When width is the
   // UNKNOWN_TERMINAL_WIDTH fallback, wrapping would use an arbitrary value
   // and produce incorrect line breaks.
-  const wrapWidth = terminalWidth !== UNKNOWN_TERMINAL_WIDTH ? (terminalWidth ?? 0) : 0;
+  // Reserve one trailing column. Terminals with auto-margin / deferred-wrap
+  // (notably Windows ConPTY / Windows Terminal) emit a phantom line break when
+  // a line fills the full width exactly. That extra physical row overflows the
+  // height Claude Code reserved for the status line, so the output interleaves
+  // with the conversation above and the prompt chrome below. Wrapping one cell
+  // early keeps every emitted line strictly narrower than the terminal.
+  const wrapWidth = terminalWidth !== UNKNOWN_TERMINAL_WIDTH
+    ? Math.max(0, (terminalWidth ?? 0) - 1)
+    : 0;
   const visibleLines = physicalLines.flatMap(line => wrapLineToWidth(line, wrapWidth));
 
   for (const line of visibleLines) {

@@ -11,6 +11,7 @@ import { renderAdvisorLine } from './lines/advisor.js';
 import { t } from '../i18n/index.js';
 import type { TimeFormatMode, UsageValueMode } from '../config.js';
 import { formatResetTime } from './format-reset-time.js';
+import { formatPaceIndex, FIVE_HOUR_WINDOW_MS, SEVEN_DAY_WINDOW_MS } from './pace.js';
 
 const DEBUG = process.env.DEBUG?.includes('claude-hud') || process.env.DEBUG === '*';
 
@@ -201,13 +202,14 @@ export function renderSessionLine(ctx: RenderContext): string {
 
       if (effectiveUsage >= usageThreshold) {
         const usageBarEnabled = display?.usageBarEnabled ?? true;
+        const showPaceIndex = display?.showPaceIndex ?? true;
         if (usageCompact) {
           const fiveHourPart = fiveHour !== null
-            ? formatCompactWindowPart('5h', fiveHour, ctx.usageData.fiveHourResetAt, timeFormat, colors, usageValueMode)
+            ? formatCompactWindowPart('5h', fiveHour, ctx.usageData.fiveHourResetAt, FIVE_HOUR_WINDOW_MS, timeFormat, colors, usageValueMode, showPaceIndex)
             : null;
           const sevenDayThreshold = display?.sevenDayThreshold ?? 80;
           const sevenDayPart = (sevenDay !== null && (fiveHour === null || sevenDay >= sevenDayThreshold))
-            ? formatCompactWindowPart('7d', sevenDay, ctx.usageData.sevenDayResetAt, timeFormat, colors, usageValueMode)
+            ? formatCompactWindowPart('7d', sevenDay, ctx.usageData.sevenDayResetAt, SEVEN_DAY_WINDOW_MS, timeFormat, colors, usageValueMode, showPaceIndex)
             : null;
 
           if (fiveHourPart && sevenDayPart) {
@@ -223,6 +225,7 @@ export function renderSessionLine(ctx: RenderContext): string {
             label: t('label.weekly'),
             percent: sevenDay,
             resetAt: ctx.usageData.sevenDayResetAt,
+            windowMs: SEVEN_DAY_WINDOW_MS,
             colors,
             usageBarEnabled,
             barWidth,
@@ -230,6 +233,7 @@ export function renderSessionLine(ctx: RenderContext): string {
             showResetLabel,
             forceLabel: true,
             usageValueMode,
+            showPace: showPaceIndex,
           });
           parts.push(weeklyOnlyPart);
         } else {
@@ -237,12 +241,14 @@ export function renderSessionLine(ctx: RenderContext): string {
             label: '5h',
             percent: fiveHour,
             resetAt: ctx.usageData.fiveHourResetAt,
+            windowMs: FIVE_HOUR_WINDOW_MS,
             colors,
             usageBarEnabled,
             barWidth,
             timeFormat,
             showResetLabel,
             usageValueMode,
+            showPace: showPaceIndex,
           });
 
           const sevenDayThreshold = display?.sevenDayThreshold ?? 80;
@@ -251,6 +257,7 @@ export function renderSessionLine(ctx: RenderContext): string {
               label: t('label.weekly'),
               percent: sevenDay,
               resetAt: ctx.usageData.sevenDayResetAt,
+              windowMs: SEVEN_DAY_WINDOW_MS,
               colors,
               usageBarEnabled,
               barWidth,
@@ -258,6 +265,7 @@ export function renderSessionLine(ctx: RenderContext): string {
               showResetLabel,
               forceLabel: true,
               usageValueMode,
+              showPace: showPaceIndex,
             });
             parts.push(`${label(t('label.usage'), colors)} ${fiveHourPart}`);
             parts.push(sevenDayPart);
@@ -381,16 +389,20 @@ function formatCompactWindowPart(
   windowLabel: string,
   percent: number | null,
   resetAt: Date | null,
+  windowMs: number,
   timeFormat: TimeFormatMode,
   colors?: RenderContext['config']['colors'],
   usageValueMode: UsageValueMode = 'percent',
+  showPace = false,
 ): string {
   const usageDisplay = formatUsagePercent(percent, colors, usageValueMode);
+  const pace = showPace ? formatPaceIndex(percent, resetAt, windowMs, colors) : '';
+  const value = pace ? `${usageDisplay} ${pace}` : usageDisplay;
   const reset = formatResetTime(resetAt, timeFormat);
   const styledLabel = label(`${windowLabel}:`, colors);
   return reset
-    ? `${styledLabel} ${usageDisplay} ${label(`(${reset})`, colors)}`
-    : `${styledLabel} ${usageDisplay}`;
+    ? `${styledLabel} ${value} ${label(`(${reset})`, colors)}`
+    : `${styledLabel} ${value}`;
 }
 
 function formatUsagePercent(
@@ -410,6 +422,7 @@ function formatUsageWindowPart({
   label: windowLabel,
   percent,
   resetAt,
+  windowMs,
   colors,
   usageBarEnabled,
   barWidth,
@@ -417,10 +430,12 @@ function formatUsageWindowPart({
   showResetLabel,
   forceLabel = false,
   usageValueMode = 'percent',
+  showPace = false,
 }: {
   label: string;
   percent: number | null;
   resetAt: Date | null;
+  windowMs: number;
   colors?: RenderContext['config']['colors'];
   usageBarEnabled: boolean;
   barWidth: number;
@@ -428,8 +443,11 @@ function formatUsageWindowPart({
   showResetLabel: boolean;
   forceLabel?: boolean;
   usageValueMode?: UsageValueMode;
+  showPace?: boolean;
 }): string {
   const usageDisplay = formatUsagePercent(percent, colors, usageValueMode);
+  const pace = showPace ? formatPaceIndex(percent, resetAt, windowMs, colors) : '';
+  const value = pace ? `${usageDisplay} ${pace}` : usageDisplay;
   const reset = formatResetTime(resetAt, timeFormat);
   const styledLabel = label(windowLabel, colors);
   // "resets in X" for relative/both; "resets X" for absolute (avoids "resets in at 14:30")
@@ -442,8 +460,8 @@ function formatUsageWindowPart({
       ? (reset ? `${reset} / ${windowLabel}` : null)
       : (reset ? (showResetLabel ? `${t(resetsKey)} ${reset}` : reset) : null);
     const body = barReset
-      ? `${quotaBar(percent ?? 0, barWidth, colors)} ${usageDisplay} (${barReset})`
-      : `${quotaBar(percent ?? 0, barWidth, colors)} ${usageDisplay}`;
+      ? `${quotaBar(percent ?? 0, barWidth, colors)} ${value} (${barReset})`
+      : `${quotaBar(percent ?? 0, barWidth, colors)} ${value}`;
     return forceLabel ? `${styledLabel} ${body}` : body;
   }
 
@@ -454,6 +472,6 @@ function formatUsageWindowPart({
     : '';
 
   return resetSuffix
-    ? `${styledLabel} ${usageDisplay} ${resetSuffix}`
-    : `${styledLabel} ${usageDisplay}`;
+    ? `${styledLabel} ${value} ${resetSuffix}`
+    : `${styledLabel} ${value}`;
 }

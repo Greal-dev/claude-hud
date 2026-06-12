@@ -512,9 +512,11 @@ test('render does not treat a real 40-column terminal as unknown maxWidth fallba
     lines = captureRender(ctx);
   });
 
-  assert.equal(lines.length, 1, 'real 40-column terminals should not fall back to maxWidth wrapping');
-  assert.ok(lines[0].includes('12345678901234567890123456789012345'), 'full extra label should remain visible at the real terminal width');
-  assert.ok(lines.every(line => displayWidth(line) <= 40), 'lines should still fit the real terminal width');
+  // The full 35-char label must survive (a 30-col maxWidth fallback would
+  // truncate it), proving the real width is used. Lines fit within width - 1:
+  // render reserves one trailing column to avoid the Windows phantom-wrap.
+  assert.ok(lines.some(line => line.includes('12345678901234567890123456789012345')), 'full extra label should remain visible at the real terminal width (not the 30-col maxWidth fallback)');
+  assert.ok(lines.every(line => displayWidth(line) <= 39), 'lines should fit the real terminal width minus the 1-column safety margin');
 });
 
 test('render does not strand a bare 5h continuation line in compact mode', () => {

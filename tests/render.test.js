@@ -2592,6 +2592,7 @@ test('renderUsageLine shows elapsed 5h window percentage when timeFormat is "ela
   const now = Date.now();
   ctx.config.display.usageBarEnabled = false;
   ctx.config.display.timeFormat = 'elapsed';
+  ctx.config.display.showPaceIndex = false;
   ctx.usageData = {
     planName: 'Pro',
     fiveHour: 31,
@@ -2610,6 +2611,7 @@ test('renderUsageLine shows elapsed 5h percentage and reset clock when timeForma
   const now = Date.now();
   ctx.config.display.usageBarEnabled = false;
   ctx.config.display.timeFormat = 'elapsedAndAbsolute';
+  ctx.config.display.showPaceIndex = false;
   ctx.usageData = {
     planName: 'Pro',
     fiveHour: 31,
@@ -2628,6 +2630,7 @@ test('renderUsageLine rounds elapsed 7d window percentage', () => {
   const now = Date.now();
   ctx.config.display.usageBarEnabled = false;
   ctx.config.display.timeFormat = 'elapsed';
+  ctx.config.display.showPaceIndex = false;
   ctx.usageData = {
     planName: 'Pro',
     fiveHour: null,
@@ -2678,6 +2681,7 @@ test('renderUsageLine keeps reset label hidden in elapsedAndAbsolute mode when d
   ctx.config.display.usageBarEnabled = false;
   ctx.config.display.showResetLabel = false;
   ctx.config.display.timeFormat = 'elapsedAndAbsolute';
+  ctx.config.display.showPaceIndex = false;
   ctx.usageData = {
     planName: 'Pro',
     fiveHour: 31,
@@ -2689,6 +2693,93 @@ test('renderUsageLine keeps reset label hidden in elapsedAndAbsolute mode when d
   const plain = stripAnsi(renderUsageLine(ctx));
   assert.match(plain, /Usage 5h 31% \(20% elapsed, at .+\)/, `expected elapsed percentage with bare absolute reset clock, got: ${plain}`);
   assert.ok(!plain.includes('resets'), `reset wording should stay hidden, got: ${plain}`);
+});
+
+test('renderUsageLine pace index flags burning faster than time (P > 1)', () => {
+  const ctx = baseContext();
+  const now = Date.now();
+  ctx.config.display.usageBarEnabled = false;
+  // 20% of the 5h window elapsed but 50% of quota used → P = 2.5.
+  ctx.usageData = {
+    planName: 'Pro',
+    fiveHour: 50,
+    sevenDay: null,
+    fiveHourResetAt: new Date(now + 4 * 60 * 60 * 1000),
+    sevenDayResetAt: null,
+  };
+
+  const plain = stripAnsi(renderUsageLine(ctx));
+  assert.ok(plain.includes('5h 50% ▲2.5'), `expected fast pace marker, got: ${plain}`);
+});
+
+test('renderUsageLine pace index flags margin to spare (P < 1)', () => {
+  const ctx = baseContext();
+  const now = Date.now();
+  ctx.config.display.usageBarEnabled = false;
+  // 80% of the 5h window elapsed but only 10% of quota used → P = 0.125.
+  ctx.usageData = {
+    planName: 'Pro',
+    fiveHour: 10,
+    sevenDay: null,
+    fiveHourResetAt: new Date(now + 1 * 60 * 60 * 1000),
+    sevenDayResetAt: null,
+  };
+
+  const plain = stripAnsi(renderUsageLine(ctx));
+  assert.ok(plain.includes('5h 10% ▼0.1'), `expected slow pace marker, got: ${plain}`);
+});
+
+test('renderUsageLine pace index flags on-pace consumption (P ≈ 1)', () => {
+  const ctx = baseContext();
+  const now = Date.now();
+  ctx.config.display.usageBarEnabled = false;
+  // 50% elapsed, 50% used → P = 1.0.
+  ctx.usageData = {
+    planName: 'Pro',
+    fiveHour: 50,
+    sevenDay: null,
+    fiveHourResetAt: new Date(now + 2.5 * 60 * 60 * 1000),
+    sevenDayResetAt: null,
+  };
+
+  const plain = stripAnsi(renderUsageLine(ctx));
+  assert.ok(plain.includes('5h 50% ≈1.0'), `expected on-pace marker, got: ${plain}`);
+});
+
+test('renderUsageLine suppresses pace index just after a window reset', () => {
+  const ctx = baseContext();
+  const now = Date.now();
+  ctx.config.display.usageBarEnabled = false;
+  // Only 1% of the window elapsed → ratio unstable, pace suppressed.
+  ctx.usageData = {
+    planName: 'Pro',
+    fiveHour: 50,
+    sevenDay: null,
+    fiveHourResetAt: new Date(now + 4.95 * 60 * 60 * 1000),
+    sevenDayResetAt: null,
+  };
+
+  const plain = stripAnsi(renderUsageLine(ctx));
+  assert.ok(plain.includes('5h 50%'), `expected usage to render, got: ${plain}`);
+  assert.ok(!/[▲▼≈]/.test(plain), `expected no pace marker right after reset, got: ${plain}`);
+});
+
+test('renderUsageLine hides pace index when showPaceIndex is false', () => {
+  const ctx = baseContext();
+  const now = Date.now();
+  ctx.config.display.usageBarEnabled = false;
+  ctx.config.display.showPaceIndex = false;
+  ctx.usageData = {
+    planName: 'Pro',
+    fiveHour: 50,
+    sevenDay: null,
+    fiveHourResetAt: new Date(now + 4 * 60 * 60 * 1000),
+    sevenDayResetAt: null,
+  };
+
+  const plain = stripAnsi(renderUsageLine(ctx));
+  assert.ok(plain.includes('5h 50%'), `expected usage to render, got: ${plain}`);
+  assert.ok(!/[▲▼≈]/.test(plain), `expected no pace marker when disabled, got: ${plain}`);
 });
 
 test('renderUsageLine falls back to relative reset formatting for invalid timeFormat values', () => {
