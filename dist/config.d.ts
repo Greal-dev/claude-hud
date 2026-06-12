@@ -71,6 +71,7 @@ export interface HudConfig {
         usageBarEnabled: boolean;
         showResetLabel: boolean;
         usageCompact: boolean;
+        showPaceIndex: boolean;
         showTools: boolean;
         toolNameMaxLength: number;
         toolsMaxVisible: number;

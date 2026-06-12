@@ -1,12 +1,11 @@
 import { isLimitReached } from "../../types.js";
 import { shouldHideUsage } from "../../stdin.js";
 import { critical, label, getQuotaColor, quotaBar, RESET } from "../colors.js";
+import { formatPaceIndex, FIVE_HOUR_WINDOW_MS, SEVEN_DAY_WINDOW_MS } from "../pace.js";
 import { getAdaptiveBarWidth } from "../../utils/terminal.js";
 import { t } from "../../i18n/index.js";
 import { progressLabel } from "./label-align.js";
 import { formatResetTime } from "../format-reset-time.js";
-const FIVE_HOUR_WINDOW_MS = 5 * 60 * 60 * 1000;
-const SEVEN_DAY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export function renderUsageLine(ctx, alignLabels = false) {
     const display = ctx.config?.display;
     const colors = ctx.config?.colors;
@@ -28,6 +27,7 @@ export function renderUsageLine(ctx, alignLabels = false) {
     const resetsKey = limitResetTimeFormat(timeFormat) === 'absolute' ? "format.resets" : "format.resetsIn";
     const usageCompact = display?.usageCompact ?? false;
     const usageValueMode = display?.usageValue ?? 'percent';
+    const showPaceIndex = display?.showPaceIndex ?? true;
     if (isLimitReached(ctx.usageData)) {
         const limitTimeFormat = limitResetTimeFormat(timeFormat);
         const resetTime = ctx.usageData.fiveHour === 100
@@ -53,10 +53,10 @@ export function renderUsageLine(ctx, alignLabels = false) {
     const sevenDayThreshold = display?.sevenDayThreshold ?? 80;
     if (usageCompact) {
         const fiveHourPart = fiveHour !== null
-            ? formatCompactWindowPart("5h", fiveHour, ctx.usageData.fiveHourResetAt, FIVE_HOUR_WINDOW_MS, timeFormat, colors, usageValueMode)
+            ? formatCompactWindowPart("5h", fiveHour, ctx.usageData.fiveHourResetAt, FIVE_HOUR_WINDOW_MS, timeFormat, colors, usageValueMode, showPaceIndex)
             : null;
         const sevenDayPart = (sevenDay !== null && (fiveHour === null || sevenDay >= sevenDayThreshold))
-            ? formatCompactWindowPart("7d", sevenDay, ctx.usageData.sevenDayResetAt, SEVEN_DAY_WINDOW_MS, timeFormat, colors, usageValueMode)
+            ? formatCompactWindowPart("7d", sevenDay, ctx.usageData.sevenDayResetAt, SEVEN_DAY_WINDOW_MS, timeFormat, colors, usageValueMode, showPaceIndex)
             : null;
         if (fiveHourPart && sevenDayPart) {
             return `${fiveHourPart} | ${sevenDayPart}`;
@@ -80,6 +80,7 @@ export function renderUsageLine(ctx, alignLabels = false) {
             forceLabel: true,
             alignLabels,
             usageValueMode,
+            showPace: showPaceIndex,
         });
         return `${usageLabel} ${weeklyOnlyPart}`;
     }
@@ -94,6 +95,7 @@ export function renderUsageLine(ctx, alignLabels = false) {
         timeFormat,
         showResetLabel,
         usageValueMode,
+        showPace: showPaceIndex,
     });
     if (sevenDay !== null && sevenDay >= sevenDayThreshold) {
         const sevenDayPart = formatUsageWindowPart({
@@ -110,18 +112,21 @@ export function renderUsageLine(ctx, alignLabels = false) {
             forceLabel: true,
             alignLabels,
             usageValueMode,
+            showPace: showPaceIndex,
         });
         return `${usageLabel} ${fiveHourPart} | ${sevenDayPart}`;
     }
     return `${usageLabel} ${fiveHourPart}`;
 }
-function formatCompactWindowPart(windowLabel, percent, resetAt, windowMs, timeFormat, colors, usageValueMode = 'percent') {
+function formatCompactWindowPart(windowLabel, percent, resetAt, windowMs, timeFormat, colors, usageValueMode = 'percent', showPace = false) {
     const usageDisplay = formatUsagePercent(percent, colors, usageValueMode);
+    const pace = showPace ? formatPaceIndex(percent, resetAt, windowMs, colors) : '';
+    const value = pace ? `${usageDisplay} ${pace}` : usageDisplay;
     const reset = formatWindowTime(resetAt, windowMs, timeFormat);
     const styledLabel = label(`${windowLabel}:`, colors);
     return reset
-        ? `${styledLabel} ${usageDisplay} ${label(`(${reset})`, colors)}`
-        : `${styledLabel} ${usageDisplay}`;
+        ? `${styledLabel} ${value} ${label(`(${reset})`, colors)}`
+        : `${styledLabel} ${value}`;
 }
 function formatUsagePercent(percent, colors, mode = 'percent') {
     if (percent === null) {
@@ -131,8 +136,10 @@ function formatUsagePercent(percent, colors, mode = 'percent') {
     const displayPercent = mode === 'remaining' ? Math.max(0, 100 - percent) : percent;
     return `${color}${displayPercent}%${RESET}`;
 }
-function formatUsageWindowPart({ label: windowLabel, labelKey, percent, resetAt, windowMs, colors, usageBarEnabled, barWidth, timeFormat = 'relative', showResetLabel, forceLabel = false, alignLabels = false, usageValueMode = 'percent', }) {
+function formatUsageWindowPart({ label: windowLabel, labelKey, percent, resetAt, windowMs, colors, usageBarEnabled, barWidth, timeFormat = 'relative', showResetLabel, forceLabel = false, alignLabels = false, usageValueMode = 'percent', showPace = false, }) {
     const usageDisplay = formatUsagePercent(percent, colors, usageValueMode);
+    const pace = showPace ? formatPaceIndex(percent, resetAt, windowMs, colors) : '';
+    const value = pace ? `${usageDisplay} ${pace}` : usageDisplay;
     const reset = formatWindowTime(resetAt, windowMs, timeFormat);
     const styledLabel = labelKey
         ? progressLabel(labelKey, colors, alignLabels)
@@ -146,13 +153,13 @@ function formatUsageWindowPart({ label: windowLabel, labelKey, percent, resetAt,
         : "";
     if (usageBarEnabled) {
         const body = resetSuffix
-            ? `${quotaBar(percent ?? 0, barWidth, colors)} ${usageDisplay} ${resetSuffix}`
-            : `${quotaBar(percent ?? 0, barWidth, colors)} ${usageDisplay}`;
+            ? `${quotaBar(percent ?? 0, barWidth, colors)} ${value} ${resetSuffix}`
+            : `${quotaBar(percent ?? 0, barWidth, colors)} ${value}`;
         return forceLabel ? `${styledLabel} ${body}` : body;
     }
     return resetSuffix
-        ? `${styledLabel} ${usageDisplay} ${resetSuffix}`
-        : `${styledLabel} ${usageDisplay}`;
+        ? `${styledLabel} ${value} ${resetSuffix}`
+        : `${styledLabel} ${value}`;
 }
 function normalizeTimeFormat(value) {
     if (value === 'absolute'

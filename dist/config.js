@@ -54,6 +54,7 @@ export const DEFAULT_CONFIG = {
         usageBarEnabled: true,
         showResetLabel: true,
         usageCompact: false,
+        showPaceIndex: true,
         showTools: false,
         toolNameMaxLength: 0,
         toolsMaxVisible: 4,
@@ -398,6 +399,9 @@ export function mergeConfig(userConfig) {
         usageCompact: typeof migrated.display?.usageCompact === 'boolean'
             ? migrated.display.usageCompact
             : DEFAULT_CONFIG.display.usageCompact,
+        showPaceIndex: typeof migrated.display?.showPaceIndex === 'boolean'
+            ? migrated.display.showPaceIndex
+            : DEFAULT_CONFIG.display.showPaceIndex,
         showTools: typeof migrated.display?.showTools === 'boolean'
             ? migrated.display.showTools
             : DEFAULT_CONFIG.display.showTools,
